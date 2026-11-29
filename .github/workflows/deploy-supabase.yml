@@ -1,0 +1,43 @@
+name: Deploy Supabase Function
+
+# Publica a Edge Function "game" no Supabase automaticamente quando a função
+# ou o motor mudam. Precisa do secret SUPABASE_ACCESS_TOKEN no repositório
+# (GitHub → Settings → Secrets and variables → Actions).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'packages/engine/**'
+      - '.github/workflows/deploy-supabase.yml'
+  workflow_dispatch: {} # permite rodar manualmente pela aba Actions
+
+env:
+  SUPABASE_PROJECT_REF: cjsmkkyftpclmrilzckr
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Sincronizar o motor para a função
+        run: npm run sync:engine
+
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Publicar a função game
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy game --project-ref "$SUPABASE_PROJECT_REF"
