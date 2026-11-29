@@ -6,6 +6,7 @@ import {
   homeCell,
   pawnCenter,
   safeCells,
+  slideStartTipFromEnd,
   slideViews,
   startCells,
   startExitCell,
@@ -174,12 +175,31 @@ export function Board({
             const selected = isMine && selectedPawn === pawnId;
             const leftPct = (c.cx / GRID) * 100;
             const topPct = (c.cy / GRID) * 100;
+
+            // Animação de deslizar: se este peão deslizou neste lance, passa pela
+            // ponta do escorregador antes de chegar ao fim.
+            const slid =
+              pawn.state === 'track' &&
+              (game.lastEffect?.moved ?? []).some(
+                (m) => m.ref.seat === seatIdx && m.ref.pawnId === pawnId && m.slid,
+              );
+            const tip = slid && pawn.state === 'track' ? slideStartTipFromEnd(pawn.pos) : null;
+            const animate = tip
+              ? {
+                  left: [null, `${(tip.cx / GRID) * 100}%`, `${leftPct}%`],
+                  top: [null, `${(tip.cy / GRID) * 100}%`, `${topPct}%`],
+                }
+              : { left: `${leftPct}%`, top: `${topPct}%` };
+            const transition = tip
+              ? { duration: 0.6, times: [0, 0.5, 1], ease: 'easeInOut' as const }
+              : { type: 'spring' as const, stiffness: 260, damping: 26 };
+
             return (
               <motion.div
                 key={`${seatIdx}-${pawnId}`}
-                className={`pawn${movable ? ' movable' : ''}${selected ? ' selected' : ''}`}
-                animate={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                className={`pawn${movable ? ' movable' : ''}${selected ? ' selected' : ''}${tip ? ' sliding' : ''}`}
+                animate={animate as never}
+                transition={transition}
                 onClick={() => movable && onSelectPawn(selected ? null : pawnId)}
                 style={{ zIndex: pawn.state === 'home' ? 5 : 10 }}
               >

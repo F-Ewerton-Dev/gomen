@@ -260,7 +260,7 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
     if (!res.ok) return res;
     const to = getPawn(next, ref);
     const effect: MoveEffect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} tira peão do Start para a ${locLabel(to)}.`,
@@ -286,7 +286,7 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
     if (!res.ok) return res;
     const to = getPawn(next, ref);
     const effect: MoveEffect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} anda ${move.steps} (peão ${move.pawnId}) até ${locLabel(to)}.`,
@@ -312,7 +312,7 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
     if (!res.ok) return res;
     const to = getPawn(next, ref);
     const effect: MoveEffect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} recua ${move.steps} (peão ${move.pawnId}) até ${locLabel(to)}.`,
@@ -346,7 +346,7 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
       if (!landing) return { ok: false, reason: 'Metade passa do Home / inválida.' };
       const res = settleLanding(next, ref, landing);
       if (!res.ok) return res;
-      moved.push({ ref, from, to: getPawn(next, ref) });
+      moved.push({ ref, from, to: getPawn(next, ref), slid: res.slid });
       bumped.push(...res.bumped);
       slid = slid || res.slid;
     }
@@ -381,8 +381,8 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
     bumped.push(...s1.bumped, ...s2.bumped);
     const effect: MoveEffect = {
       moved: [
-        { ref: ownR, from: ownFrom, to: getPawn(next, ownR) },
-        { ref: tgt, from: tgtFrom, to: getPawn(next, tgt) },
+        { ref: ownR, from: ownFrom, to: getPawn(next, ownR), slid: s1.slid },
+        { ref: tgt, from: tgtFrom, to: getPawn(next, tgt), slid: s2.slid },
       ],
       bumped,
       slid: s1.slid || s2.slid,
@@ -408,7 +408,7 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
     setPawn(next, ownR, { state: 'track', pos: targetPos });
     const slideRes = applySlide(next, ownR);
     const effect: MoveEffect = {
-      moved: [{ ref: ownR, from: ownFrom, to: getPawn(next, ownR) }],
+      moved: [{ ref: ownR, from: ownFrom, to: getPawn(next, ownR), slid: slideRes.slid }],
       bumped: [tgt, ...slideRes.bumped],
       slid: slideRes.slid,
       description: `${color} usa Sorry! e manda o adversário ao Start.`,
@@ -577,6 +577,7 @@ export function drawCard(state: GameState): GameState {
   const card = next.deck.pop() ?? null;
   next.drawn = card;
   next.phase = 'move';
+  next.lastEffect = null;
   if (card) {
     next.log.push(`${next.players[next.current]!.color} comprou ${labelOf(card)}.`);
   }
@@ -608,6 +609,7 @@ export function skipTurn(state: GameState): GameState {
     next.drawn = null;
   }
   next.pendingExtraDraw = false;
+  next.lastEffect = null;
   next.log.push(`${next.players[seat]!.color} estava ausente e perdeu a vez.`);
   next.current = (seat + 1) % next.players.length;
   next.phase = 'draw';
@@ -636,6 +638,7 @@ export function applyMove(state: GameState, move: Move): ResolveResult {
     next.discard.push(card);
     next.drawn = null;
     next.pendingExtraDraw = false;
+    next.lastEffect = null;
     next.log.push(`${next.players[seat]!.color} não tinha jogada e passou.`);
     next.current = (seat + 1) % next.players.length;
     next.phase = 'draw';
@@ -647,6 +650,7 @@ export function applyMove(state: GameState, move: Move): ResolveResult {
   const next = res.state;
   next.discard.push(card);
   next.drawn = null;
+  next.lastEffect = res.effect;
   next.log.push(res.effect.description);
 
   // Vitória?

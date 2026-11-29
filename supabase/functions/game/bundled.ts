@@ -289,7 +289,7 @@ function resolveMove(state, move) {
       return res;
     const to = getPawn(next, ref);
     const effect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} tira pe\xE3o do Start para a ${locLabel(to)}.`
@@ -316,7 +316,7 @@ function resolveMove(state, move) {
       return res;
     const to = getPawn(next, ref);
     const effect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} anda ${move.steps} (pe\xE3o ${move.pawnId}) at\xE9 ${locLabel(to)}.`
@@ -343,7 +343,7 @@ function resolveMove(state, move) {
       return res;
     const to = getPawn(next, ref);
     const effect = {
-      moved: [{ ref, from, to }],
+      moved: [{ ref, from, to, slid: res.slid }],
       bumped: res.bumped,
       slid: res.slid,
       description: `${color} recua ${move.steps} (pe\xE3o ${move.pawnId}) at\xE9 ${locLabel(to)}.`
@@ -381,7 +381,7 @@ function resolveMove(state, move) {
       const res = settleLanding(next, ref, landing);
       if (!res.ok)
         return res;
-      moved.push({ ref, from, to: getPawn(next, ref) });
+      moved.push({ ref, from, to: getPawn(next, ref), slid: res.slid });
       bumped.push(...res.bumped);
       slid = slid || res.slid;
     }
@@ -417,8 +417,8 @@ function resolveMove(state, move) {
     bumped.push(...s1.bumped, ...s2.bumped);
     const effect = {
       moved: [
-        { ref: ownR, from: ownFrom, to: getPawn(next, ownR) },
-        { ref: tgt, from: tgtFrom, to: getPawn(next, tgt) }
+        { ref: ownR, from: ownFrom, to: getPawn(next, ownR), slid: s1.slid },
+        { ref: tgt, from: tgtFrom, to: getPawn(next, tgt), slid: s2.slid }
       ],
       bumped,
       slid: s1.slid || s2.slid,
@@ -448,7 +448,7 @@ function resolveMove(state, move) {
     setPawn(next, ownR, { state: "track", pos: targetPos });
     const slideRes = applySlide(next, ownR);
     const effect = {
-      moved: [{ ref: ownR, from: ownFrom, to: getPawn(next, ownR) }],
+      moved: [{ ref: ownR, from: ownFrom, to: getPawn(next, ownR), slid: slideRes.slid }],
       bumped: [tgt, ...slideRes.bumped],
       slid: slideRes.slid,
       description: `${color} usa Sorry! e manda o advers\xE1rio ao Start.`
@@ -600,6 +600,7 @@ function drawCard(state) {
   const card = next.deck.pop() ?? null;
   next.drawn = card;
   next.phase = "move";
+  next.lastEffect = null;
   if (card) {
     next.log.push(`${next.players[next.current].color} comprou ${labelOf(card)}.`);
   }
@@ -621,6 +622,7 @@ function skipTurn(state) {
     next.drawn = null;
   }
   next.pendingExtraDraw = false;
+  next.lastEffect = null;
   next.log.push(`${next.players[seat].color} estava ausente e perdeu a vez.`);
   next.current = (seat + 1) % next.players.length;
   next.phase = "draw";
@@ -645,6 +647,7 @@ function applyMove(state, move) {
     next2.discard.push(card);
     next2.drawn = null;
     next2.pendingExtraDraw = false;
+    next2.lastEffect = null;
     next2.log.push(`${next2.players[seat].color} n\xE3o tinha jogada e passou.`);
     next2.current = (seat + 1) % next2.players.length;
     next2.phase = "draw";
@@ -656,6 +659,7 @@ function applyMove(state, move) {
   const next = res.state;
   next.discard.push(card);
   next.drawn = null;
+  next.lastEffect = res.effect;
   next.log.push(res.effect.description);
   if (hasWon(next, seat)) {
     next.phase = "finished";
@@ -819,6 +823,13 @@ Deno.serve(async (req) => {
           room.seats = seats;
         }
         return ok(await roomInfo(room));
+      }
+      case "deleteRoom": {
+        const room = await loadRoom(body.roomId);
+        if (!room) return ok(null);
+        if (room.creator_id !== uid) return err("S\xF3 quem criou a sala pode apag\xE1-la.");
+        await admin.from("rooms").delete().eq("id", room.id);
+        return ok(null);
       }
       case "pickCharacter": {
         const room = await loadRoom(body.roomId);

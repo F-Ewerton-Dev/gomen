@@ -47,6 +47,8 @@ export interface GameState {
   pendingExtraDraw: boolean;
   phase: GamePhase;
   winner: number | null;
+  /** Efeito do último lance aplicado (para animações no cliente). */
+  lastEffect?: MoveEffect | null;
   /** Histórico legível das jogadas. */
   log: string[];
   /** Estado do PRNG determinístico (para embaralhamento reproduzível). */
@@ -67,6 +69,8 @@ export interface MovedPawn {
   ref: PawnRef;
   from: PawnState;
   to: PawnState;
+  /** Este peão deslizou num escorregador (para animar). */
+  slid?: boolean;
 }
 
 export interface MoveEffect {

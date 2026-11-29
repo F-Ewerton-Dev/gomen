@@ -9,7 +9,7 @@ import { VictoryScreen } from '../components/VictoryScreen.js';
 import { pawnCenter } from '../board/geometry.js';
 import { PLAYER_THEMES, themeForSide } from '../theme/players.js';
 import { prettify } from '../lib/names.js';
-import { isMuted, setMuted } from '../lib/sound.js';
+import { isMuted, setMuted, isMusicOn, setMusicOn } from '../lib/sound.js';
 
 /** Remove jogadas com a mesma descrição (ex.: 4 peões idênticos saindo do Start). */
 function dedupeMoves(moves: LegalMove[]): LegalMove[] {
@@ -53,6 +53,7 @@ export function Room() {
 
   const [selectedPawn, setSelectedPawn] = useState<number | null>(null);
   const [muted, setMutedState] = useState(isMuted());
+  const [music, setMusicState] = useState(isMusicOn());
 
   const mySeat: number | null = useMemo(() => {
     if (!room || !user) return null;
@@ -245,6 +246,17 @@ export function Room() {
         <div className="row">
           <img src="/assets/ui/logo.png" alt="Gomen" style={{ width: 96 }} />
           <div className="spacer" />
+          <button
+            className="btn ghost"
+            title={music ? 'Desligar música' : 'Música de fundo'}
+            onClick={() => {
+              const next = !music;
+              setMusicOn(next);
+              setMusicState(next);
+            }}
+          >
+            {music ? '🎵' : '🎶'}
+          </button>
           <button
             className="btn ghost"
             title={muted ? 'Ativar som' : 'Silenciar'}

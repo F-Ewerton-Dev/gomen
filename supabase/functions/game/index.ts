@@ -189,6 +189,14 @@ Deno.serve(async (req) => {
         return ok(await roomInfo(room));
       }
 
+      case 'deleteRoom': {
+        const room = await loadRoom(body.roomId);
+        if (!room) return ok(null); // já não existe
+        if (room.creator_id !== uid) return err('Só quem criou a sala pode apagá-la.');
+        await admin.from('rooms').delete().eq('id', room.id); // room_secrets cai por cascade
+        return ok(null);
+      }
+
       case 'pickCharacter': {
         const room = await loadRoom(body.roomId);
         if (!room) return err('Sala não encontrada.');

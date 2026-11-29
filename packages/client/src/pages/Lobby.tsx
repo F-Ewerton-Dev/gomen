@@ -10,6 +10,7 @@ export function Lobby() {
   const createRoom = useStore((s) => s.createRoom);
   const joinRoom = useStore((s) => s.joinRoom);
   const listRooms = useStore((s) => s.listRooms);
+  const deleteRoom = useStore((s) => s.deleteRoom);
   const showToast = useStore((s) => s.showToast);
 
   const [rooms, setRooms] = useState<RoomInfo[]>([]);
@@ -48,6 +49,18 @@ export function Lobby() {
     setBusy(true);
     try {
       await joinRoom(c);
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doDelete(roomId: string) {
+    setBusy(true);
+    try {
+      await deleteRoom(roomId);
+      await refresh();
     } catch (e) {
       showToast((e as Error).message);
     } finally {
@@ -119,6 +132,7 @@ export function Lobby() {
             const occupied = r.seats.length;
             const iAmSeated = r.seats.some((s) => s.userId === user?.id);
             const canEnter = iAmSeated || occupied < r.capacity;
+            const iAmCreator = r.creatorId === user?.id;
             return (
               <div key={r.id} className="room-row">
                 <div>
@@ -137,6 +151,16 @@ export function Lobby() {
                 >
                   {iAmSeated ? 'Voltar' : 'Entrar'}
                 </button>
+                {iAmCreator && (
+                  <button
+                    className="btn ghost room-del"
+                    title="Apagar sala"
+                    disabled={busy}
+                    onClick={() => doDelete(r.id)}
+                  >
+                    🗑️
+                  </button>
+                )}
               </div>
             );
           })}

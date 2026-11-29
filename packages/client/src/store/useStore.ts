@@ -11,7 +11,7 @@ import {
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase.js';
 import { invokeGame, type PublicUser } from '../lib/api.js';
-import { playDraw, playMove, playWin } from '../lib/sound.js';
+import { playDraw, playMove, playSlide, playWin } from '../lib/sound.js';
 
 const CHARACTER_SIDE: Record<string, number> = { samurai: 0, kitsune: 1, oni: 2, daruma: 3 };
 
@@ -41,6 +41,7 @@ interface StoreState {
   joinRoom: (code: string) => Promise<RoomInfo>;
   listRooms: () => Promise<RoomInfo[]>;
   leaveRoom: () => Promise<void>;
+  deleteRoom: (roomId: string) => Promise<void>;
   pickCharacter: (character: string) => Promise<RoomInfo>;
   startGame: () => Promise<void>;
   draw: () => Promise<void>;
@@ -98,7 +99,10 @@ export const useStore = create<StoreState>((set, get) => {
     if (prev && game) {
       if (game.phase === 'finished' && prev.phase !== 'finished') playWin();
       else if (prev.drawn == null && game.drawn != null) playDraw();
-      else if (prev.drawn != null && game.drawn == null) playMove();
+      else if (prev.drawn != null && game.drawn == null) {
+        if (game.lastEffect?.slid) playSlide();
+        else playMove();
+      }
     }
     set({ room: rowToRoomInfo(row), game, legalMoves: computeLegal(game) });
   }
@@ -180,6 +184,9 @@ export const useStore = create<StoreState>((set, get) => {
       const room = get().room;
       if (room) await invokeGame('leaveRoom', { roomId: room.id }).catch(() => undefined);
       get().clearRoom();
+    },
+    deleteRoom: async (roomId) => {
+      await invokeGame('deleteRoom', { roomId });
     },
     pickCharacter: async (character) => {
       const room = get().room;

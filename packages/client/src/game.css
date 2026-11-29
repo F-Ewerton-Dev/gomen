@@ -451,6 +451,15 @@
   background: rgba(255, 255, 255, 0.4);
   border-radius: 14px;
 }
+.room-del {
+  padding: 6px 10px;
+  font-size: 1rem;
+  box-shadow: none;
+}
+.pawn.sliding {
+  z-index: 30 !important;
+  filter: drop-shadow(0 0 8px var(--dourado)) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.45));
+}
 
 /* ====== Toast ====== */
 .toast {

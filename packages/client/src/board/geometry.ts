@@ -3,6 +3,7 @@
 // tudo vem de @gomen/engine.
 import {
   SAFE_LEN,
+  SIDE_LEN,
   TRACK_LEN,
   base,
   longSlide,
@@ -107,6 +108,15 @@ export function slideViews(side: number): SlideView[] {
 
 export function startExitCell(side: number): Cell {
   return trackCell(startExit(side));
+}
+
+/** Se `pos` é a casa FINAL de um escorregador, devolve a célula da ponta inicial. */
+export function slideStartTipFromEnd(pos: number): Cell | null {
+  const side = Math.floor(pos / SIDE_LEN);
+  const offset = pos - side * SIDE_LEN;
+  if (offset === 4) return trackCell(side * SIDE_LEN + 1); // escorregador curto (1..4)
+  if (offset === 13) return trackCell(side * SIDE_LEN + 9); // escorregador longo (9..13)
+  return null;
 }
 
 export function safeEntranceCell(side: number): Cell {
