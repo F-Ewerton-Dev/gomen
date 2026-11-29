@@ -21,7 +21,7 @@ export interface Destination {
 
 interface BoardProps {
   game: ClientGameState;
-  mySeat: 0 | 1 | null;
+  mySeat: number | null;
   movableOwnPawns: Set<number>;
   selectedPawn: number | null;
   destinations: Destination[];

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { RoomInfo } from '@gomen/engine';
 import { useStore } from '../store/useStore.js';
 import { api } from '../lib/api.js';
+import { Friends } from '../components/Friends.js';
 
 export function Lobby() {
   const user = useStore((s) => s.user);
@@ -14,13 +15,14 @@ export function Lobby() {
   const [rooms, setRooms] = useState<RoomInfo[]>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [capacity, setCapacity] = useState(2);
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
     try {
       setRooms(await listRooms());
     } catch {
-      /* socket ainda conectando */
+      /* socket conectando */
     }
   }
 
@@ -34,7 +36,7 @@ export function Lobby() {
   async function doCreate() {
     setBusy(true);
     try {
-      await createRoom(name || undefined);
+      await createRoom(name || undefined, capacity);
     } catch (e) {
       showToast((e as Error).message);
     } finally {
@@ -60,7 +62,7 @@ export function Lobby() {
 
   return (
     <div className="center-screen">
-      <div className="panel" style={{ width: 'min(560px, 94vw)' }}>
+      <div className="panel lobby" style={{ width: 'min(620px, 94vw)' }}>
         <div className="row">
           <img className="logo" src="/assets/ui/logo.png" alt="Gomen" style={{ width: 160, margin: 0 }} />
           <div className="spacer" />
@@ -70,49 +72,61 @@ export function Lobby() {
           </button>
         </div>
 
-        <h2 style={{ marginTop: 16 }}>Salas</h2>
-
+        <h2 style={{ marginTop: 16 }}>Criar sala</h2>
         <div className="stack">
+          <input
+            className="lobby-input"
+            placeholder="Nome da sala (opcional)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <div className="row">
-            <input
-              className="lobby-input"
-              placeholder="Nome da sala (opcional)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+            <span className="muted">Jogadores:</span>
+            {[2, 3, 4].map((n) => (
+              <button
+                key={n}
+                className={`btn ${capacity === n ? '' : 'secondary'} chip`}
+                onClick={() => setCapacity(n)}
+              >
+                {n}
+              </button>
+            ))}
+            <div className="spacer" />
             <button className="btn" disabled={busy} onClick={doCreate}>
-              Criar sala
-            </button>
-          </div>
-
-          <div className="row">
-            <input
-              className="lobby-input"
-              placeholder="Código da sala"
-              value={code}
-              maxLength={4}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-            />
-            <button className="btn secondary" disabled={busy || !code} onClick={() => doJoin(code)}>
-              Entrar pelo código
+              Criar
             </button>
           </div>
         </div>
 
-        <h3 style={{ marginTop: 20 }}>Salas abertas</h3>
+        <h3 style={{ marginTop: 18 }}>Entrar por código</h3>
+        <div className="row">
+          <input
+            className="lobby-input"
+            placeholder="Código da sala"
+            value={code}
+            maxLength={4}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+          <button className="btn secondary" disabled={busy || !code} onClick={() => doJoin(code)}>
+            Entrar
+          </button>
+        </div>
+
+        <h3 style={{ marginTop: 18 }}>Salas abertas</h3>
         {rooms.length === 0 && <p className="muted">Nenhuma sala aberta. Crie uma!</p>}
         <div className="stack">
           {rooms.map((r) => {
-            const occupied = r.seats.filter((s) => s.userId).length;
+            const occupied = r.seats.length;
             const iAmSeated = r.seats.some((s) => s.userId === user?.id);
-            const canEnter = iAmSeated || occupied < 2;
+            const canEnter = iAmSeated || occupied < r.capacity;
             return (
               <div key={r.id} className="room-row">
                 <div>
                   <strong>{r.name}</strong>
                   <span className="muted"> · {r.code}</span>
                   <div className="muted">
-                    {occupied}/2 jogadores · {r.status === 'playing' ? 'em jogo' : 'aguardando'}
+                    {occupied}/{r.capacity} jogadores ·{' '}
+                    {r.status === 'playing' ? 'em jogo' : 'aguardando'}
                   </div>
                 </div>
                 <div className="spacer" />
@@ -127,6 +141,9 @@ export function Lobby() {
             );
           })}
         </div>
+
+        <hr className="divider" />
+        <Friends />
       </div>
     </div>
   );

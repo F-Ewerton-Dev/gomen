@@ -10,6 +10,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from '@gomen/engine';
 import { env } from './env.js';
 import { initDb } from './db.js';
 import { registerAuthRoutes } from './auth.js';
+import { registerFriendRoutes } from './friends.js';
 import { registerSocketHandlers } from './gameHandlers.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
   await app.register(rateLimit, { global: false, max: 100, timeWindow: '1 minute' });
 
   registerAuthRoutes(app);
+  registerFriendRoutes(app);
 
   app.get('/api/health', async () => ({ ok: true }));
 

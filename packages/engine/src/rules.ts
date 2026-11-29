@@ -31,14 +31,12 @@ const DEFAULT_SEED = 0x1234_5678;
 export function createGame(opts: CreateGameOptions): GameState {
   const seed = opts.seed ?? DEFAULT_SEED;
   const { deck, state: rngState } = buildShuffledDeck(seed);
-  const players = opts.seats.map(
-    (s): PlayerSeat => ({
-      color: s.color,
-      side: s.side,
-      userId: s.userId ?? null,
-      pawns: Array.from({ length: PAWNS_PER_PLAYER }, () => ({ state: 'start' }) as PawnState),
-    }),
-  ) as [PlayerSeat, PlayerSeat];
+  const players: PlayerSeat[] = opts.seats.map((s): PlayerSeat => ({
+    color: s.color,
+    side: s.side,
+    userId: s.userId ?? null,
+    pawns: Array.from({ length: PAWNS_PER_PLAYER }, () => ({ state: 'start' }) as PawnState),
+  }));
 
   return {
     roomId: opts.roomId,
@@ -50,7 +48,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     pendingExtraDraw: false,
     phase: 'draw',
     winner: null,
-    log: [`Partida criada. ${players[0].color} começa.`],
+    log: [`Partida criada. ${players[0]!.color} começa.`],
     rngState,
   };
 }
@@ -102,11 +100,11 @@ function clone(state: GameState): GameState {
 }
 
 function getPawn(state: GameState, ref: PawnRef): PawnState {
-  return state.players[ref.seat].pawns[ref.pawnId]!;
+  return state.players[ref.seat]!.pawns[ref.pawnId]!;
 }
 
 function setPawn(state: GameState, ref: PawnRef, p: PawnState): void {
-  state.players[ref.seat].pawns[ref.pawnId] = p;
+  state.players[ref.seat]!.pawns[ref.pawnId] = p;
 }
 
 function bump(state: GameState, ref: PawnRef): void {
@@ -115,8 +113,8 @@ function bump(state: GameState, ref: PawnRef): void {
 
 function sidePawnsOnTrack(state: GameState, pos: number, exclude?: PawnRef): PawnRef[] {
   const out: PawnRef[] = [];
-  for (let seat = 0 as 0 | 1; seat <= 1; seat = (seat + 1) as 0 | 1) {
-    const pawns = state.players[seat].pawns;
+  for (let seat = 0; seat < state.players.length; seat++) {
+    const pawns = state.players[seat]!.pawns;
     for (let i = 0; i < pawns.length; i++) {
       if (exclude && exclude.seat === seat && exclude.pawnId === i) continue;
       const p = pawns[i]!;
@@ -128,11 +126,11 @@ function sidePawnsOnTrack(state: GameState, pos: number, exclude?: PawnRef): Paw
 
 function ownSafeOccupant(
   state: GameState,
-  seat: 0 | 1,
+  seat: number,
   index: number,
   exclude?: PawnRef,
 ): PawnRef | null {
-  const pawns = state.players[seat].pawns;
+  const pawns = state.players[seat]!.pawns;
   for (let i = 0; i < pawns.length; i++) {
     if (exclude && exclude.seat === seat && exclude.pawnId === i) continue;
     const p = pawns[i]!;
@@ -150,7 +148,7 @@ function settleLanding(
   ref: PawnRef,
   landing: PawnState,
 ): { ok: true; bumped: PawnRef[]; slid: boolean } | { ok: false; reason: string } {
-  const side = state.players[ref.seat].side;
+  const side = state.players[ref.seat]!.side;
   const bumped: PawnRef[] = [];
 
   if (landing.state === 'track') {
@@ -197,7 +195,7 @@ function settleLanding(
 function applySlide(state: GameState, ref: PawnRef): { bumped: PawnRef[]; slid: boolean } {
   const p = getPawn(state, ref);
   if (p.state !== 'track') return { bumped: [], slid: false };
-  const side = state.players[ref.seat].side;
+  const side = state.players[ref.seat]!.side;
   const slide = slideAtTip(p.pos);
   if (!slide || slide.ownerSide === side) return { bumped: [], slid: false };
   const bumped: PawnRef[] = [];
@@ -238,9 +236,9 @@ export function resolveMove(state: GameState, move: Move): ResolveResult {
   }
   const card = state.drawn;
   const seat = state.current;
-  const side = state.players[seat].side;
+  const side = state.players[seat]!.side;
   const next = clone(state);
-  const color = next.players[seat].color;
+  const color = next.players[seat]!.color;
 
   const ownRef = (pawnId: number): PawnRef => ({ seat, pawnId });
 
@@ -460,11 +458,11 @@ function backwardStepsForCard(card: Card): number | null {
 // Jogadas legais
 // ---------------------------------------------------------------------------
 
-export function getLegalMoves(state: GameState, seat: 0 | 1 = state.current): LegalMove[] {
+export function getLegalMoves(state: GameState, seat: number = state.current): LegalMove[] {
   if (state.phase !== 'move' || !state.drawn || state.current !== seat) return [];
   const card = state.drawn;
   const candidates: Move[] = [];
-  const pawns = state.players[seat].pawns;
+  const pawns = state.players[seat]!.pawns;
 
   // leaveStart
   if (card.value === 1 || card.value === 2) {
@@ -515,29 +513,33 @@ export function getLegalMoves(state: GameState, seat: 0 | 1 = state.current): Le
     }
   }
 
-  // swap11
+  // swap11 — pode trocar com qualquer adversário no circuito.
   if (card.value === 11) {
-    const oppSeat = (seat === 0 ? 1 : 0) as 0 | 1;
     for (let i = 0; i < pawns.length; i++) {
       if (pawns[i]!.state !== 'track') continue;
-      const opp = state.players[oppSeat].pawns;
-      for (let j = 0; j < opp.length; j++) {
-        if (opp[j]!.state === 'track') {
-          candidates.push({ type: 'swap11', pawnId: i, target: { seat: oppSeat, pawnId: j } });
+      for (let os = 0; os < state.players.length; os++) {
+        if (os === seat) continue;
+        const opp = state.players[os]!.pawns;
+        for (let j = 0; j < opp.length; j++) {
+          if (opp[j]!.state === 'track') {
+            candidates.push({ type: 'swap11', pawnId: i, target: { seat: os, pawnId: j } });
+          }
         }
       }
     }
   }
 
-  // sorry
+  // sorry — alvo é qualquer adversário no circuito.
   if (card.value === 'sorry') {
-    const oppSeat = (seat === 0 ? 1 : 0) as 0 | 1;
     for (let i = 0; i < pawns.length; i++) {
       if (pawns[i]!.state !== 'start') continue;
-      const opp = state.players[oppSeat].pawns;
-      for (let j = 0; j < opp.length; j++) {
-        if (opp[j]!.state === 'track') {
-          candidates.push({ type: 'sorry', pawnId: i, target: { seat: oppSeat, pawnId: j } });
+      for (let os = 0; os < state.players.length; os++) {
+        if (os === seat) continue;
+        const opp = state.players[os]!.pawns;
+        for (let j = 0; j < opp.length; j++) {
+          if (opp[j]!.state === 'track') {
+            candidates.push({ type: 'sorry', pawnId: i, target: { seat: os, pawnId: j } });
+          }
         }
       }
     }
@@ -576,7 +578,7 @@ export function drawCard(state: GameState): GameState {
   next.drawn = card;
   next.phase = 'move';
   if (card) {
-    next.log.push(`${next.players[next.current].color} comprou ${labelOf(card)}.`);
+    next.log.push(`${next.players[next.current]!.color} comprou ${labelOf(card)}.`);
   }
   return next;
 }
@@ -589,8 +591,8 @@ function labelOf(card: Card): string {
 // Aplicar jogada (com transições de fase)
 // ---------------------------------------------------------------------------
 
-export function hasWon(state: GameState, seat: 0 | 1): boolean {
-  return state.players[seat].pawns.every((p) => p.state === 'home');
+export function hasWon(state: GameState, seat: number): boolean {
+  return state.players[seat]!.pawns.every((p) => p.state === 'home');
 }
 
 /** Deve passar a vez? (Nenhuma jogada legal com a carta comprada.) */
@@ -615,8 +617,8 @@ export function applyMove(state: GameState, move: Move): ResolveResult {
     next.discard.push(card);
     next.drawn = null;
     next.pendingExtraDraw = false;
-    next.log.push(`${next.players[seat].color} não tinha jogada e passou.`);
-    next.current = (seat === 0 ? 1 : 0) as 0 | 1;
+    next.log.push(`${next.players[seat]!.color} não tinha jogada e passou.`);
+    next.current = (seat + 1) % next.players.length;
     next.phase = 'draw';
     return { ok: true, state: next, effect: { moved: [], bumped: [], slid: false, description: 'Passou a vez.' } };
   }
@@ -633,7 +635,7 @@ export function applyMove(state: GameState, move: Move): ResolveResult {
     next.phase = 'finished';
     next.winner = seat;
     next.pendingExtraDraw = false;
-    next.log.push(`${next.players[seat].color} venceu! 🎉`);
+    next.log.push(`${next.players[seat]!.color} venceu! 🎉`);
     return { ok: true, state: next, effect: res.effect };
   }
 
@@ -641,13 +643,13 @@ export function applyMove(state: GameState, move: Move): ResolveResult {
   if (card.value === 2) {
     next.pendingExtraDraw = true;
     next.phase = 'draw';
-    next.log.push(`${next.players[seat].color} jogou um 2 e compra de novo.`);
+    next.log.push(`${next.players[seat]!.color} jogou um 2 e compra de novo.`);
     return { ok: true, state: next, effect: res.effect };
   }
 
   // Passa a vez.
   next.pendingExtraDraw = false;
-  next.current = (seat === 0 ? 1 : 0) as 0 | 1;
+  next.current = (seat + 1) % next.players.length;
   next.phase = 'draw';
   return { ok: true, state: next, effect: res.effect };
 }

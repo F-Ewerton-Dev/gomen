@@ -34,30 +34,24 @@ describe('Auth', () => {
     expect(res.headers['set-cookie']).toBeDefined();
   });
 
-  it('rejeita cadastro com código de convite errado', async () => {
+  it('cadastro aberto: funciona sem código de convite', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/auth/register',
-      payload: { username: 'jogador1', password: 'segredo123', inviteCode: 'errado' },
+      payload: { username: 'semconvite', password: 'segredo123' },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(200);
   });
 
-  it('bloqueia o cadastro além do limite de 2 contas', async () => {
-    for (const u of ['umm', 'dois']) {
+  it('permite mais de 2 contas (sem limite)', async () => {
+    for (const u of ['umm', 'dois', 'tres', 'quatro']) {
       const r = await app.inject({
         method: 'POST',
         url: '/api/auth/register',
-        payload: { username: u, password: 'segredo123', inviteCode: INVITE },
+        payload: { username: u, password: 'segredo123' },
       });
       expect(r.statusCode).toBe(200);
     }
-    const third = await app.inject({
-      method: 'POST',
-      url: '/api/auth/register',
-      payload: { username: 'tres', password: 'segredo123', inviteCode: INVITE },
-    });
-    expect(third.statusCode).toBe(403);
   });
 
   it('não permite usuário duplicado', async () => {
@@ -110,8 +104,9 @@ describe('Auth', () => {
     expect(me.statusCode).toBe(401);
   });
 
-  it('status informa vagas restantes', async () => {
+  it('status informa cadastro aberto', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/auth/status' });
-    expect(res.json().maxUsers).toBe(2);
+    expect(res.json().open).toBe(true);
+    expect(res.json().maxUsers).toBe(0);
   });
 });

@@ -10,7 +10,7 @@ export function Register() {
   const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ users: number; maxUsers: number } | null>(null);
+  const [status, setStatus] = useState<{ requireInvite: boolean } | null>(null);
 
   useEffect(() => {
     api.status().then(setStatus).catch(() => undefined);
@@ -21,7 +21,11 @@ export function Register() {
     setError(null);
     setBusy(true);
     try {
-      const { user } = await api.register(username, password, inviteCode);
+      const { user } = await api.register(
+        username,
+        password,
+        status?.requireInvite ? inviteCode : undefined,
+      );
       setUser(user);
     } catch (err) {
       setError((err as Error).message);
@@ -30,19 +34,13 @@ export function Register() {
     }
   }
 
-  const full = status ? status.users >= status.maxUsers : false;
+  const requireInvite = status?.requireInvite ?? false;
 
   return (
     <div className="center-screen">
       <div className="panel" style={{ width: 'min(400px, 92vw)' }}>
         <img className="logo" src="/assets/ui/logo.png" alt="Gomen" />
         <h2 style={{ textAlign: 'center' }}>Criar conta</h2>
-        {status && (
-          <p className="muted" style={{ textAlign: 'center' }}>
-            {status.users} de {status.maxUsers} contas usadas
-          </p>
-        )}
-        {full && <div className="error-msg">As 2 vagas já foram preenchidas.</div>}
         {error && <div className="error-msg">{error}</div>}
         <form onSubmit={onSubmit}>
           <div className="field">
@@ -58,11 +56,13 @@ export function Register() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <div className="field">
-            <label htmlFor="c">Código de convite</label>
-            <input id="c" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
-          </div>
-          <button className="btn" style={{ width: '100%' }} disabled={busy || full}>
+          {requireInvite && (
+            <div className="field">
+              <label htmlFor="c">Código de convite</label>
+              <input id="c" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
+            </div>
+          )}
+          <button className="btn" style={{ width: '100%' }} disabled={busy}>
             {busy ? 'Criando…' : 'Cadastrar'}
           </button>
         </form>

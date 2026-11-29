@@ -329,6 +329,103 @@
   height: 52px;
   object-fit: contain;
 }
+.seat-avatar.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(244, 68, 83, 0.15);
+  border: 2px dashed var(--rosa);
+  border-radius: 12px;
+  font-weight: 800;
+  color: var(--rosa);
+}
+.seat-row.empty {
+  opacity: 0.7;
+}
+.seat-order {
+  font-family: var(--card-font);
+  font-weight: 800;
+  color: var(--moldura);
+  width: 28px;
+  text-align: center;
+}
+
+/* ====== Seletor de personagem ====== */
+.char-picker {
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 16px;
+  padding: 12px;
+}
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.char-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: #fff8ee;
+  border: 3px solid;
+  border-radius: 14px;
+  cursor: pointer;
+  font-family: var(--card-font);
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--vinho);
+  transition: transform 0.08s;
+}
+.char-option img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+.char-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.char-option:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+}
+@media (max-width: 420px) {
+  .char-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ====== Amigos ====== */
+.friends h3 {
+  margin-bottom: 8px;
+}
+.friend-section {
+  margin-top: 8px;
+}
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  margin-bottom: 6px;
+}
+.divider {
+  border: none;
+  border-top: 2px dashed rgba(244, 68, 83, 0.4);
+  margin: 18px 0;
+}
+.btn.small {
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  box-shadow: 0 3px 0 rgba(120, 0, 0, 0.3);
+}
+.btn.chip {
+  padding: 6px 16px;
+  min-width: 44px;
+}
 
 /* ====== Lobby ====== */
 .lobby-input {

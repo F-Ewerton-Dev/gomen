@@ -4,10 +4,10 @@ build/
 *.log
 .env
 .env.local
-*.sqlite
+# O banco SQLite É versionado (data/gomen.sqlite), mas não os arquivos temporários do WAL:
+*.sqlite-wal
+*.sqlite-shm
 *.sqlite-journal
-*.db
-data/
 coverage/
 .DS_Store
 packages/client/dist/

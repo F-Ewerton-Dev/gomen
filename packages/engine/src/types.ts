@@ -1,6 +1,7 @@
 // Tipos compartilhados do motor de regras do Gomen.
 
-export type Color = 'red' | 'blue' | 'yellow' | 'green';
+// Identificador de cor/personagem do jogador (ex.: 'samurai', 'oni', 'red'...).
+export type Color = string;
 
 /** Valores possíveis das cartas. Não existem 6 e 9. */
 export type CardValue = 1 | 2 | 3 | 4 | 5 | 7 | 8 | 10 | 11 | 12 | 'sorry';
@@ -28,7 +29,7 @@ export interface PlayerSeat {
 }
 
 export interface PawnRef {
-  seat: 0 | 1;
+  seat: number; // 0..N-1
   pawnId: number; // 0..3
 }
 
@@ -36,16 +37,16 @@ export type GamePhase = 'waiting' | 'draw' | 'move' | 'finished';
 
 export interface GameState {
   roomId: string;
-  players: [PlayerSeat, PlayerSeat];
+  players: PlayerSeat[]; // 2..4 jogadores
   deck: Card[];
   discard: Card[];
-  current: 0 | 1;
+  current: number; // 0..N-1
   /** Carta comprada no turno atual (null antes de comprar). */
   drawn: Card | null;
   /** Após jogar uma carta 2 com sucesso, o jogador compra de novo. */
   pendingExtraDraw: boolean;
   phase: GamePhase;
-  winner: 0 | 1 | null;
+  winner: number | null;
   /** Histórico legível das jogadas. */
   log: string[];
   /** Estado do PRNG determinístico (para embaralhamento reproduzível). */
@@ -96,6 +97,6 @@ export interface SeatConfig {
 
 export interface CreateGameOptions {
   roomId: string;
-  seats: [SeatConfig, SeatConfig];
+  seats: SeatConfig[]; // 2..4
   seed?: number;
 }

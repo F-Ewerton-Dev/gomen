@@ -7,8 +7,9 @@ import { Deck } from '../components/Deck.js';
 import { GameLog } from '../components/GameLog.js';
 import { VictoryScreen } from '../components/VictoryScreen.js';
 import { pawnCenter } from '../board/geometry.js';
-import { themeForSide } from '../theme/players.js';
+import { PLAYER_THEMES, themeForSide } from '../theme/players.js';
 import { prettify } from '../lib/names.js';
+import { isMuted, setMuted } from '../lib/sound.js';
 
 /** Remove jogadas com a mesma descrição (ex.: 4 peões idênticos saindo do Start). */
 function dedupeMoves(moves: LegalMove[]): LegalMove[] {
@@ -46,11 +47,13 @@ export function Room() {
   const draw = useStore((s) => s.draw);
   const move = useStore((s) => s.move);
   const leaveRoom = useStore((s) => s.leaveRoom);
+  const pickCharacter = useStore((s) => s.pickCharacter);
   const showToast = useStore((s) => s.showToast);
 
   const [selectedPawn, setSelectedPawn] = useState<number | null>(null);
+  const [muted, setMutedState] = useState(isMuted());
 
-  const mySeat: 0 | 1 | null = useMemo(() => {
+  const mySeat: number | null = useMemo(() => {
     if (!room || !user) return null;
     const seat = room.seats.find((s) => s.userId === user.id);
     return seat ? seat.seat : null;
@@ -72,7 +75,7 @@ export function Room() {
 
   const destinations: Destination[] = useMemo(() => {
     if (!game || mySeat == null || selectedPawn == null) return [];
-    const side = game.players[mySeat].side;
+    const side = game.players[mySeat]!.side;
     const out: Destination[] = [];
     legalMoves.forEach((lm: LegalMove, idx) => {
       if (lm.move.type === 'split7') return; // dividir 7 vai pela lista
@@ -96,40 +99,115 @@ export function Room() {
 
   // Sala de espera (partida não começou).
   if (!game) {
-    const occupied = room.seats.filter((s) => s.userId).length;
+    const seats = room.seats;
+    const occupied = seats.length;
+    const mySeatInfo = mySeat != null ? seats[mySeat] : undefined;
+    const myChar = mySeatInfo?.character ?? null;
+    const taken = new Set(seats.map((s) => s.character).filter(Boolean) as string[]);
+    const allBeforeMePicked = mySeat != null && seats.slice(0, mySeat).every((s) => s.character);
+    const canPick = mySeat != null && !myChar && allBeforeMePicked;
+    const allReady = occupied === room.capacity && seats.every((s) => s.character);
+    const amCreator = mySeatInfo?.isCreator ?? false;
+    const chars = ['samurai', 'kitsune', 'oni', 'daruma'];
+
     return (
       <div className="center-screen">
-        <div className="panel" style={{ width: 'min(480px, 94vw)' }}>
+        <div className="panel" style={{ width: 'min(520px, 94vw)' }}>
           <div className="row">
             <h2 style={{ margin: 0 }}>{room.name}</h2>
             <div className="spacer" />
             <span className="room-code">{room.code}</span>
           </div>
-          <p className="muted">Compartilhe o código acima com o outro jogador.</p>
-          <div className="stack" style={{ margin: '16px 0' }}>
-            {room.seats.map((s) => {
-              const theme = themeForSide(s.color === 'red' ? 0 : s.color === 'blue' ? 2 : s.seat === 0 ? 0 : 2);
+          <p className="muted">
+            Sala para {room.capacity} jogadores. Compartilhe o código. Cada um escolhe o peão na
+            ordem de entrada (o criador primeiro).
+          </p>
+
+          <div className="stack" style={{ margin: '14px 0' }}>
+            {seats.map((s, i) => {
+              const theme = s.character ? PLAYER_THEMES[s.character] : null;
+              const yourTurn = !s.character && seats.slice(0, i).every((p) => p.character);
               return (
                 <div key={s.seat} className="seat-row">
-                  <img src={theme.img} alt="" className="seat-avatar" />
+                  <div className="seat-order">{i + 1}º</div>
+                  {theme ? (
+                    <img src={theme.img} alt="" className="seat-avatar" />
+                  ) : (
+                    <div className="seat-avatar placeholder">?</div>
+                  )}
                   <div>
-                    <strong>{s.username ?? 'Aguardando…'}</strong>
+                    <strong>
+                      {s.username ?? 'Aguardando…'} {s.isCreator ? '👑' : ''}
+                    </strong>
                     <div className="muted">
-                      {theme.name} {s.connected ? '· online' : s.userId ? '· offline' : ''}
+                      {s.character
+                        ? `${theme?.name} pronto`
+                        : yourTurn
+                          ? 'escolhendo…'
+                          : 'aguardando vez'}
+                      {s.userId && !s.connected ? ' · offline' : ''}
                     </div>
                   </div>
                 </div>
               );
             })}
+            {Array.from({ length: room.capacity - occupied }).map((_, i) => (
+              <div key={`empty-${i}`} className="seat-row empty">
+                <div className="seat-order">{occupied + i + 1}º</div>
+                <div className="seat-avatar placeholder">+</div>
+                <span className="muted">Vaga aberta…</span>
+              </div>
+            ))}
           </div>
-          <div className="row">
-            <button
-              className="btn"
-              disabled={occupied < 2}
-              onClick={() => startGame().catch((e) => showToast((e as Error).message))}
-            >
-              {occupied < 2 ? 'Esperando o 2º jogador…' : 'Começar partida'}
-            </button>
+
+          {/* Escolha de personagem */}
+          {canPick ? (
+            <div className="char-picker">
+              <p className="muted">Escolha seu peão:</p>
+              <div className="char-grid">
+                {chars.map((c) => {
+                  const t = PLAYER_THEMES[c]!;
+                  const used = taken.has(c);
+                  return (
+                    <button
+                      key={c}
+                      className="char-option"
+                      disabled={used}
+                      onClick={() => pickCharacter(c).catch((e) => showToast((e as Error).message))}
+                      style={{ borderColor: t.color }}
+                    >
+                      <img src={t.img} alt={t.name} />
+                      <span>{t.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : myChar ? (
+            <p className="muted" style={{ textAlign: 'center' }}>
+              Você escolheu <strong>{PLAYER_THEMES[myChar]?.name}</strong>.
+            </p>
+          ) : (
+            <p className="muted" style={{ textAlign: 'center' }}>
+              Aguarde sua vez de escolher o peão.
+            </p>
+          )}
+
+          <div className="row" style={{ marginTop: 14 }}>
+            {amCreator && (
+              <button
+                className="btn"
+                disabled={!allReady}
+                onClick={() => startGame().catch((e) => showToast((e as Error).message))}
+              >
+                {allReady ? 'Começar partida' : `Aguardando (${occupied}/${room.capacity})`}
+              </button>
+            )}
+            {!amCreator && (
+              <span className="muted">
+                {allReady ? 'Aguardando o criador iniciar…' : 'Aguardando jogadores…'}
+              </span>
+            )}
             <div className="spacer" />
             <button className="btn ghost" onClick={() => leaveRoom()}>
               Sair
@@ -142,7 +220,7 @@ export function Room() {
 
   // Partida em andamento.
   const topDiscard = game.discard.length ? game.discard[game.discard.length - 1]!.value : null;
-  const currentSide = game.players[game.current].side;
+  const currentSide = game.players[game.current]!.side;
   const currentTheme = themeForSide(currentSide);
 
   return (
@@ -163,6 +241,17 @@ export function Room() {
         <div className="row">
           <img src="/assets/ui/logo.png" alt="Gomen" style={{ width: 96 }} />
           <div className="spacer" />
+          <button
+            className="btn ghost"
+            title={muted ? 'Ativar som' : 'Silenciar'}
+            onClick={() => {
+              const next = !muted;
+              setMuted(next);
+              setMutedState(next);
+            }}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
           <button className="btn ghost" onClick={() => leaveRoom()}>
             Sair
           </button>
@@ -235,8 +324,8 @@ export function Room() {
 
       {game.phase === 'finished' && game.winner != null && (
         <VictoryScreen
-          winnerSide={game.players[game.winner].side}
-          winnerName={room.seats.find((s) => s.seat === game.winner)?.username ?? themeForSide(game.players[game.winner].side).name}
+          winnerSide={game.players[game.winner]!.side}
+          winnerName={room.seats.find((s) => s.seat === game.winner)?.username ?? themeForSide(game.players[game.winner]!.side).name}
           youWon={game.winner === mySeat}
           onLeave={() => leaveRoom()}
         />

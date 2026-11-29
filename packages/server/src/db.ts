@@ -23,14 +23,19 @@ export interface SessionRow {
   created_at: number;
 }
 
+export interface RoomSeat {
+  userId: string;
+  character: string | null;
+}
+
 export interface RoomRow {
   id: string;
   code: string;
   name: string;
   status: 'waiting' | 'playing' | 'finished';
   creator_id: string;
-  seat0_user: string | null;
-  seat1_user: string | null;
+  capacity: number;
+  seats_json: string; // RoomSeat[] na ordem de entrada
   state_json: string | null;
   created_at: number;
 }
@@ -57,14 +62,26 @@ export function initDb(path = env.databasePath): DatabaseSync {
       created_at INTEGER NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS friendships (
+      a TEXT NOT NULL,
+      b TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (a, b)
+    );
+    CREATE TABLE IF NOT EXISTS friend_requests (
+      from_user TEXT NOT NULL,
+      to_user TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (from_user, to_user)
+    );
     CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY,
       code TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'waiting',
       creator_id TEXT NOT NULL,
-      seat0_user TEXT,
-      seat1_user TEXT,
+      capacity INTEGER NOT NULL DEFAULT 2,
+      seats_json TEXT NOT NULL DEFAULT '[]',
       state_json TEXT,
       created_at INTEGER NOT NULL
     );
@@ -85,7 +102,7 @@ export function countUsers(): number {
 }
 
 export function findUserByUsername(username: string): UserRow | undefined {
-  return getDb().prepare('SELECT * FROM users WHERE username = ?').get(username) as
+  return getDb().prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').get(username) as
     | UserRow
     | undefined;
 }
@@ -127,12 +144,82 @@ export function deleteSession(token: string): void {
   getDb().prepare('DELETE FROM sessions WHERE token = ?').run(token);
 }
 
+// ---- Amizades ----
+
+function pair(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+export function addFriendship(u1: string, u2: string): void {
+  const [a, b] = pair(u1, u2);
+  getDb()
+    .prepare('INSERT OR IGNORE INTO friendships (a, b, created_at) VALUES (?, ?, ?)')
+    .run(a, b, Date.now());
+}
+
+export function areFriends(u1: string, u2: string): boolean {
+  const [a, b] = pair(u1, u2);
+  const row = getDb().prepare('SELECT 1 AS x FROM friendships WHERE a = ? AND b = ?').get(a, b);
+  return !!row;
+}
+
+export function removeFriendship(u1: string, u2: string): void {
+  const [a, b] = pair(u1, u2);
+  getDb().prepare('DELETE FROM friendships WHERE a = ? AND b = ?').run(a, b);
+}
+
+export function listFriends(userId: string): UserRow[] {
+  return getDb()
+    .prepare(
+      `SELECT u.* FROM users u
+       JOIN friendships f ON (f.a = u.id OR f.b = u.id)
+       WHERE (f.a = ? OR f.b = ?) AND u.id != ?
+       ORDER BY u.username COLLATE NOCASE`,
+    )
+    .all(userId, userId, userId) as unknown as UserRow[];
+}
+
+export function createFriendRequest(from: string, to: string): void {
+  getDb()
+    .prepare('INSERT OR IGNORE INTO friend_requests (from_user, to_user, created_at) VALUES (?, ?, ?)')
+    .run(from, to, Date.now());
+}
+
+export function hasFriendRequest(from: string, to: string): boolean {
+  const row = getDb()
+    .prepare('SELECT 1 AS x FROM friend_requests WHERE from_user = ? AND to_user = ?')
+    .get(from, to);
+  return !!row;
+}
+
+export function deleteFriendRequest(from: string, to: string): void {
+  getDb().prepare('DELETE FROM friend_requests WHERE from_user = ? AND to_user = ?').run(from, to);
+}
+
+export function listIncomingRequests(userId: string): UserRow[] {
+  return getDb()
+    .prepare(
+      `SELECT u.* FROM users u JOIN friend_requests r ON r.from_user = u.id
+       WHERE r.to_user = ? ORDER BY r.created_at DESC`,
+    )
+    .all(userId) as unknown as UserRow[];
+}
+
+export function listOutgoingRequests(userId: string): UserRow[] {
+  return getDb()
+    .prepare(
+      `SELECT u.* FROM users u JOIN friend_requests r ON r.to_user = u.id
+       WHERE r.from_user = ? ORDER BY r.created_at DESC`,
+    )
+    .all(userId) as unknown as UserRow[];
+}
+
 // ---- Salas ----
 
 export function insertRoom(room: RoomRow): void {
   getDb()
     .prepare(
-      `INSERT INTO rooms (id, code, name, status, creator_id, seat0_user, seat1_user, state_json, created_at)
+      `INSERT INTO rooms (id, code, name, status, creator_id, capacity, seats_json, state_json, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
@@ -141,8 +228,8 @@ export function insertRoom(room: RoomRow): void {
       room.name,
       room.status,
       room.creator_id,
-      room.seat0_user,
-      room.seat1_user,
+      room.capacity,
+      room.seats_json,
       room.state_json,
       room.created_at,
     );
@@ -151,9 +238,9 @@ export function insertRoom(room: RoomRow): void {
 export function updateRoom(room: RoomRow): void {
   getDb()
     .prepare(
-      `UPDATE rooms SET name = ?, status = ?, seat0_user = ?, seat1_user = ?, state_json = ? WHERE id = ?`,
+      `UPDATE rooms SET name = ?, status = ?, capacity = ?, seats_json = ?, state_json = ? WHERE id = ?`,
     )
-    .run(room.name, room.status, room.seat0_user, room.seat1_user, room.state_json, room.id);
+    .run(room.name, room.status, room.capacity, room.seats_json, room.state_json, room.id);
 }
 
 export function findRoomByCode(code: string): RoomRow | undefined {

@@ -57,7 +57,7 @@ const credentialsSchema = z.object({
 });
 
 const registerSchema = credentialsSchema.extend({
-  inviteCode: z.string().min(1, 'Código de convite obrigatório'),
+  inviteCode: z.string().optional(),
 });
 
 function publicUser(user: UserRow) {
@@ -73,10 +73,12 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     }
     const { username, password, inviteCode } = parsed.data;
 
-    if (inviteCode !== env.inviteCode) {
+    // Convite só é exigido se INVITE_CODE estiver configurado.
+    if (env.inviteCode && inviteCode !== env.inviteCode) {
       return reply.code(403).send({ error: 'Código de convite inválido.' });
     }
-    if (countUsers() >= env.maxUsers) {
+    // Limite de contas só se MAX_USERS > 0.
+    if (env.maxUsers > 0 && countUsers() >= env.maxUsers) {
       return reply.code(403).send({ error: 'Limite de contas atingido.' });
     }
     if (findUserByUsername(username)) {
@@ -132,6 +134,11 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   // Info pública para a tela de cadastro (quantas vagas restam).
   app.get('/api/auth/status', async (_req, reply) => {
-    return reply.send({ users: countUsers(), maxUsers: env.maxUsers });
+    return reply.send({
+      users: countUsers(),
+      maxUsers: env.maxUsers,
+      requireInvite: !!env.inviteCode,
+      open: !env.inviteCode && env.maxUsers === 0,
+    });
   });
 }

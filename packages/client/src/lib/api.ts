@@ -22,12 +22,28 @@ async function get<T>(url: string): Promise<T> {
   return data as T;
 }
 
+export interface FriendsData {
+  friends: PublicUser[];
+  incoming: PublicUser[];
+  outgoing: PublicUser[];
+}
+
 export const api = {
-  register: (username: string, password: string, inviteCode: string) =>
+  register: (username: string, password: string, inviteCode?: string) =>
     post<{ user: PublicUser }>('/api/auth/register', { username, password, inviteCode }),
   login: (username: string, password: string) =>
     post<{ user: PublicUser }>('/api/auth/login', { username, password }),
   logout: () => post<{ ok: true }>('/api/auth/logout', {}),
   me: () => get<{ user: PublicUser }>('/api/auth/me'),
-  status: () => get<{ users: number; maxUsers: number }>('/api/auth/status'),
+  status: () =>
+    get<{ users: number; maxUsers: number; requireInvite: boolean; open: boolean }>(
+      '/api/auth/status',
+    ),
+
+  friends: () => get<FriendsData>('/api/friends'),
+  friendRequest: (username: string) =>
+    post<{ ok: true; status: string }>('/api/friends/request', { username }),
+  friendAccept: (userId: string) => post<{ ok: true }>('/api/friends/accept', { userId }),
+  friendDecline: (userId: string) => post<{ ok: true }>('/api/friends/decline', { userId }),
+  friendRemove: (userId: string) => post<{ ok: true }>('/api/friends/remove', { userId }),
 };

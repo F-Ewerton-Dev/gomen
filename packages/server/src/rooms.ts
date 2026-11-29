@@ -1,11 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  createGame,
-  type Color,
-  type GameState,
-  type RoomInfo,
-  type RoomSeatInfo,
-} from '@gomen/engine';
+import { createGame, type GameState, type RoomInfo, type RoomSeatInfo } from '@gomen/engine';
 import {
   findRoomByCode,
   findRoomById,
@@ -14,13 +8,17 @@ import {
   listOpenRooms,
   updateRoom,
   type RoomRow,
+  type RoomSeat,
 } from './db.js';
 
-/** seat0 = vermelho (lado 0), seat1 = azul (lado 2, oposto). Configurável aqui. */
-export const SEAT_CONFIG: Array<{ color: Color; side: number }> = [
-  { color: 'red', side: 0 },
-  { color: 'blue', side: 2 },
-];
+/** Personagem → lado no tabuleiro. */
+export const CHARACTER_SIDE: Record<string, number> = {
+  samurai: 0,
+  kitsune: 1,
+  oni: 2,
+  daruma: 3,
+};
+export const CHARACTERS = Object.keys(CHARACTER_SIDE);
 
 export type RoomResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -32,15 +30,29 @@ function genCode(): string {
   return code;
 }
 
-export function createRoom(userId: string, name?: string): RoomRow {
+function readSeats(room: RoomRow): RoomSeat[] {
+  try {
+    return JSON.parse(room.seats_json) as RoomSeat[];
+  } catch {
+    return [];
+  }
+}
+
+function writeSeats(room: RoomRow, seats: RoomSeat[]): void {
+  room.seats_json = JSON.stringify(seats);
+}
+
+export function createRoom(userId: string, name: string | undefined, capacity: number): RoomRow {
+  const cap = Math.min(4, Math.max(2, Math.floor(capacity || 2)));
+  const seats: RoomSeat[] = [{ userId, character: null }];
   const room: RoomRow = {
     id: randomUUID(),
     code: genCode(),
     name: name?.trim() || 'Sala do Gomen',
     status: 'waiting',
     creator_id: userId,
-    seat0_user: userId,
-    seat1_user: null,
+    capacity: cap,
+    seats_json: JSON.stringify(seats),
     state_json: null,
     created_at: Date.now(),
   };
@@ -48,23 +60,46 @@ export function createRoom(userId: string, name?: string): RoomRow {
   return room;
 }
 
-export function seatOfUser(room: RoomRow, userId: string): 0 | 1 | null {
-  if (room.seat0_user === userId) return 0;
-  if (room.seat1_user === userId) return 1;
-  return null;
+export function seatOfUser(room: RoomRow, userId: string): number | null {
+  const seats = readSeats(room);
+  const idx = seats.findIndex((s) => s.userId === userId);
+  return idx === -1 ? null : idx;
 }
 
 export function joinRoom(userId: string, code: string): RoomResult<RoomRow> {
   const room = findRoomByCode(code.toUpperCase().trim());
   if (!room) return { ok: false, error: 'Sala não encontrada.' };
+  const seats = readSeats(room);
+  if (seats.some((s) => s.userId === userId)) return { ok: true, data: room }; // reconexão
+  if (seats.length >= room.capacity) return { ok: false, error: 'A sala já está cheia.' };
+  if (room.status !== 'waiting') return { ok: false, error: 'A partida já começou.' };
+  seats.push({ userId, character: null });
+  writeSeats(room, seats);
+  updateRoom(room);
+  return { ok: true, data: room };
+}
 
-  const existing = seatOfUser(room, userId);
-  if (existing !== null) return { ok: true, data: room }; // reconexão
-
-  if (room.seat0_user === null) room.seat0_user = userId;
-  else if (room.seat1_user === null) room.seat1_user = userId;
-  else return { ok: false, error: 'A sala já tem 2 jogadores.' };
-
+export function pickCharacter(
+  userId: string,
+  roomId: string,
+  character: string,
+): RoomResult<RoomRow> {
+  const room = findRoomById(roomId);
+  if (!room) return { ok: false, error: 'Sala não encontrada.' };
+  if (room.status !== 'waiting') return { ok: false, error: 'A partida já começou.' };
+  if (!CHARACTERS.includes(character)) return { ok: false, error: 'Personagem inválido.' };
+  const seats = readSeats(room);
+  const myIdx = seats.findIndex((s) => s.userId === userId);
+  if (myIdx === -1) return { ok: false, error: 'Você não está nesta sala.' };
+  if (seats.some((s, i) => i !== myIdx && s.character === character)) {
+    return { ok: false, error: 'Esse personagem já foi escolhido.' };
+  }
+  // Ordem: só pode escolher depois que todos os assentos anteriores escolheram.
+  for (let i = 0; i < myIdx; i++) {
+    if (!seats[i]!.character) return { ok: false, error: 'Aguarde os jogadores anteriores escolherem.' };
+  }
+  seats[myIdx]!.character = character;
+  writeSeats(room, seats);
   updateRoom(room);
   return { ok: true, data: room };
 }
@@ -72,12 +107,9 @@ export function joinRoom(userId: string, code: string): RoomResult<RoomRow> {
 export function leaveRoom(userId: string, roomId: string): RoomRow | null {
   const room = findRoomById(roomId);
   if (!room) return null;
-  const seat = seatOfUser(room, userId);
-  if (seat === null) return room;
-  // Durante a partida mantemos o assento (permite reconexão). Só libera se ainda aguardando.
   if (room.status === 'waiting') {
-    if (seat === 0) room.seat0_user = null;
-    else room.seat1_user = null;
+    const seats = readSeats(room).filter((s) => s.userId !== userId);
+    writeSeats(room, seats);
     updateRoom(room);
   }
   return room;
@@ -88,15 +120,19 @@ export function startGame(userId: string, roomId: string, seed?: number): RoomRe
   if (!room) return { ok: false, error: 'Sala não encontrada.' };
   if (seatOfUser(room, userId) === null) return { ok: false, error: 'Você não está nesta sala.' };
   if (room.status === 'playing') return { ok: true, data: room };
-  if (!room.seat0_user || !room.seat1_user) {
-    return { ok: false, error: 'Faltam jogadores para começar.' };
+  const seats = readSeats(room);
+  if (seats.length < 2) return { ok: false, error: 'São necessários pelo menos 2 jogadores.' };
+  if (seats.length < room.capacity) return { ok: false, error: 'Faltam jogadores para começar.' };
+  if (seats.some((s) => !s.character)) {
+    return { ok: false, error: 'Todos precisam escolher um personagem.' };
   }
   const state = createGame({
     roomId: room.id,
-    seats: [
-      { color: SEAT_CONFIG[0]!.color, side: SEAT_CONFIG[0]!.side, userId: room.seat0_user },
-      { color: SEAT_CONFIG[1]!.color, side: SEAT_CONFIG[1]!.side, userId: room.seat1_user },
-    ],
+    seats: seats.map((s) => ({
+      color: s.character!,
+      side: CHARACTER_SIDE[s.character!]!,
+      userId: s.userId,
+    })),
     ...(seed !== undefined ? { seed } : {}),
   });
   room.state_json = JSON.stringify(state);
@@ -125,21 +161,23 @@ function usernameOf(userId: string | null): string | null {
 }
 
 export function roomToInfo(room: RoomRow, connected: Set<string>): RoomInfo {
-  const seats: RoomSeatInfo[] = [0, 1].map((s) => {
-    const userId = s === 0 ? room.seat0_user : room.seat1_user;
-    return {
-      seat: s as 0 | 1,
-      color: SEAT_CONFIG[s]!.color,
-      userId,
-      username: usernameOf(userId),
-      connected: userId ? connected.has(userId) : false,
-    };
-  });
+  const seatRows = readSeats(room);
+  const seats: RoomSeatInfo[] = seatRows.map((s, i) => ({
+    seat: i,
+    userId: s.userId,
+    username: usernameOf(s.userId),
+    character: s.character,
+    side: s.character ? (CHARACTER_SIDE[s.character] ?? null) : null,
+    connected: connected.has(s.userId),
+    isCreator: s.userId === room.creator_id,
+  }));
   return {
     id: room.id,
     code: room.code,
     name: room.name,
     status: room.status,
+    capacity: room.capacity,
+    creatorId: room.creator_id,
     seats,
   };
 }

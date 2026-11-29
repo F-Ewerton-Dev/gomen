@@ -16,6 +16,7 @@ import {
   leaveRoom,
   listRooms,
   loadState,
+  pickCharacter,
   roomToInfo,
   saveState,
   seatOfUser,
@@ -93,7 +94,7 @@ export function registerSocketHandlers(io: GomenServer): void {
     });
 
     socket.on('room:create', (payload, ack) => {
-      const room = createRoom(userId, payload?.name);
+      const room = createRoom(userId, payload?.name, payload?.capacity ?? 2);
       joinSocketToRoom(socket, room.id);
       ack({ ok: true, data: roomToInfo(room, connectedSet()) });
       broadcastRoom(io, room);
@@ -103,6 +104,15 @@ export function registerSocketHandlers(io: GomenServer): void {
       const res = joinRoom(userId, payload.code);
       if (!res.ok) return ack({ ok: false, error: res.error });
       joinSocketToRoom(socket, res.data.id);
+      ack({ ok: true, data: roomToInfo(res.data, connectedSet()) });
+      broadcastRoom(io, res.data);
+    });
+
+    socket.on('room:pickCharacter', (payload, ack) => {
+      const roomId = socket.data.roomId;
+      if (!roomId) return ack({ ok: false, error: 'Entre numa sala primeiro.' });
+      const res = pickCharacter(userId, roomId, payload.character);
+      if (!res.ok) return ack({ ok: false, error: res.error });
       ack({ ok: true, data: roomToInfo(res.data, connectedSet()) });
       broadcastRoom(io, res.data);
     });
@@ -169,7 +179,7 @@ export function registerSocketHandlers(io: GomenServer): void {
   function withGame(
     socket: GomenSocket,
     ack: (res: { ok: true; data: null } | { ok: false; error: string }) => void,
-    fn: (state: GameState, seat: 0 | 1) => { next: GameState } | { error: string },
+    fn: (state: GameState, seat: number) => { next: GameState } | { error: string },
   ): void {
     const roomId = socket.data.roomId;
     if (!roomId) return ack({ ok: false, error: 'Você não está numa sala.' });
