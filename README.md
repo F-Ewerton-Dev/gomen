@@ -94,58 +94,69 @@ troca do 11, Sorry!, recuos, passar a vez, reembaralhar o descarte e vitória.
 As duas únicas contas se cadastram com o `INVITE_CODE`; depois de 2 contas, o
 cadastro fecha.
 
-## Deploy
+## Deploy (grátis): Vercel + Supabase
 
-### Opção A — Docker (recomendado, ex.: Hostinger VPS)
+Arquitetura de produção: **frontend na Vercel** (grátis) + **Supabase** (grátis)
+como backend — Postgres, Auth e Realtime — com o **engine do jogo rodando numa
+Edge Function** (`supabase/functions/game`), que é a autoridade das jogadas.
+Nada fica "ligado" cobrando; escala a zero.
+
+```
+Navegador (Vercel, SPA React)
+   │  auth + leitura (Supabase JS, anon key)
+   │  ações do jogo → Edge Function "game" (service role, roda o engine)
+   ▼
+Supabase: Postgres (rooms/profiles/friends) + Realtime (rooms) + Auth
+```
+
+### 1. Criar o projeto Supabase
+
+1. Crie um projeto grátis em supabase.com.
+2. **SQL Editor** → cole e rode o `supabase/schema.sql` (cria tabelas, RLS e Realtime).
+3. **Authentication → Providers → Email**: **desative "Confirm email"**
+   (as contas usam e-mail sintético `usuario@gomen.app`, sem caixa de entrada).
+4. Em **Project Settings → API**, anote: `Project URL`, `anon public` e
+   `service_role` (secreta).
+
+### 2. Publicar a Edge Function
+
+Com o [Supabase CLI](https://supabase.com/docs/guides/cli):
 
 ```bash
-cp .env.example .env         # defina INVITE_CODE e SESSION_SECRET fortes
-docker compose up -d --build
+npm run sync:engine                      # copia o engine compilado p/ a função
+supabase login
+supabase link --project-ref SEU_REF
+supabase functions deploy game
 ```
 
-O SQLite fica no volume `gomen-data` (persistente). A app escuta na porta 3000.
+### 3. Criar as contas iniciais (opcional)
 
-### Opção B — Hostinger VPS com HTTPS (proxy reverso)
-
-1. No painel da Hostinger, crie um **VPS** e instale Docker.
-2. Suba o projeto e rode `docker compose up -d --build`.
-3. Aponte seu domínio (registro A) para o IP do VPS.
-4. Coloque um proxy reverso na frente para TLS **e para repassar WebSocket**.
-
-Exemplo com **Nginx**:
-
-```nginx
-server {
-  server_name gomen.seudominio.com;
-
-  location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;      # necessário p/ Socket.IO
-    proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-  }
-}
+```bash
+SUPABASE_URL=https://SEU-PROJETO.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=sua-service-role \
+node supabase/seed.mjs
 ```
 
-Depois rode o Certbot (`certbot --nginx`) para o HTTPS. Como `NODE_ENV=production`,
-o cookie de sessão sai com `secure`, então **use HTTPS**.
+Cria **Hellen, Cloe e ewerton** (senha `password`), já amigas.
 
-> Alternativa simples: **Caddy**, que resolve TLS sozinho —
-> `gomen.seudominio.com { reverse_proxy 127.0.0.1:3000 }`.
+### 4. Publicar o frontend na Vercel
 
-### Opção C — Hostinger "Node.js hosting" (sem Docker)
+1. Importe o repositório na Vercel (ela lê o `vercel.json` da raiz: build do
+   engine + client, saída em `packages/client/dist`, com rewrites de SPA).
+2. Em **Settings → Environment Variables**, defina:
+   - `VITE_SUPABASE_URL` = o Project URL
+   - `VITE_SUPABASE_ANON_KEY` = a chave `anon public`
+3. **Deploy.** Pronto — abra a URL da Vercel e jogue.
 
-1. Garanta **Node ≥ 23.4** no painel (ou ative WebSocket + use a flag
-   `--experimental-sqlite` se só houver Node 22.x).
-2. Faça `npm install` e `npm run build` (local ou no servidor) e suba:
-   `packages/*/dist`, `packages/*/package.json`, `package.json`,
-   `package-lock.json` e `packages/client/dist`.
-3. No servidor: `npm ci --omit=dev`.
-4. Defina o **arquivo de entrada**: `packages/server/dist/index.js`.
-5. Configure as variáveis de ambiente e **habilite WebSocket** no painel.
+> **Rodando o frontend local contra o Supabase:** copie
+> `packages/client/.env.example` para `packages/client/.env` com as duas
+> variáveis e rode `npm run dev:client`.
+
+### Alternativa: self-host (servidor Node + SQLite)
+
+O pacote `@gomen/server` (Fastify + Socket.IO + SQLite) continua no repositório
+como opção de self-host num VPS/Docker (`docker compose up -d --build`). Não é
+necessário para o deploy Vercel + Supabase acima.
 
 ## Como jogar
 

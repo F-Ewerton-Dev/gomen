@@ -1,0 +1,6 @@
+# Config do Supabase CLI. Troque project_id ou use `supabase link --project-ref <ref>`.
+project_id = "gomen"
+
+[functions.game]
+# A função verifica o JWT do usuário (enviado automaticamente pelo cliente).
+verify_jwt = true

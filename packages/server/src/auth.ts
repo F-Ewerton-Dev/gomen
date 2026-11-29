@@ -39,8 +39,9 @@ export function getUserFromRequest(req: FastifyRequest): UserRow | null {
 function setSessionCookie(reply: FastifyReply, token: string): void {
   reply.setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProd,
+    // Cross-site (frontend e backend em domínios diferentes) exige None+Secure.
+    sameSite: env.crossSite ? 'none' : 'lax',
+    secure: env.isProd || env.crossSite,
     path: '/',
     maxAge: 60 * 60 * 24 * 30, // 30 dias
   });

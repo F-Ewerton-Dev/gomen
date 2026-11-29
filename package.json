@@ -14,6 +14,7 @@
     "dev:client": "npm run dev --workspace @gomen/client",
     "build": "npm run build --workspace @gomen/engine && npm run build --workspace @gomen/server && npm run build --workspace @gomen/client",
     "test": "npm run test --workspaces --if-present",
+    "sync:engine": "npm run build --workspace @gomen/engine && node -e \"const fs=require('fs');fs.mkdirSync('supabase/functions/_shared/engine',{recursive:true});for(const f of fs.readdirSync('packages/engine/dist'))fs.copyFileSync('packages/engine/dist/'+f,'supabase/functions/_shared/engine/'+f)\"",
     "lint": "eslint . --ext .ts,.tsx",
     "format": "prettier --write \"packages/**/*.{ts,tsx,css,json}\""
   },

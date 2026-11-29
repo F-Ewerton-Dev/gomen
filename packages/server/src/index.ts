@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { Server } from 'socket.io';
@@ -23,6 +24,10 @@ async function main(): Promise<void> {
   });
 
   await app.register(cookie, { secret: env.sessionSecret });
+  // CORS: só é necessário quando o frontend está em outro domínio (ex.: Hostinger).
+  if (env.clientOrigin) {
+    await app.register(cors, { origin: env.clientOrigin, credentials: true });
+  }
   await app.register(rateLimit, { global: false, max: 100, timeWindow: '1 minute' });
 
   registerAuthRoutes(app);
@@ -45,8 +50,8 @@ async function main(): Promise<void> {
   await app.listen({ port: env.port, host: env.host });
 
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(app.server, {
-    // Em produção o cliente é servido pelo mesmo host (sem CORS).
-    cors: env.isProd ? undefined : { origin: env.clientOrigin, credentials: true },
+    // CORS do WebSocket só quando o frontend está em outro domínio.
+    cors: env.clientOrigin ? { origin: env.clientOrigin, credentials: true } : undefined,
   });
   registerSocketHandlers(io);
 

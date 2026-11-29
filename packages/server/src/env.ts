@@ -10,6 +10,11 @@ function required(name: string, fallback?: string): string {
 
 const isProd = (process.env.NODE_ENV ?? 'development') === 'production';
 
+// Quando o frontend está em outro domínio (ex.: Hostinger) e o backend em outro
+// (ex.: Render/VPS), o cookie de sessão precisa ser cross-site (SameSite=None).
+const clientOrigin = process.env.CLIENT_ORIGIN ?? (isProd ? '' : 'http://localhost:5173');
+const crossSite = isProd && !!process.env.CLIENT_ORIGIN;
+
 export const env = {
   isProd,
   port: Number(process.env.PORT ?? 3000),
@@ -20,7 +25,8 @@ export const env = {
   // 0 = sem limite de contas.
   maxUsers: Number(process.env.MAX_USERS ?? 0),
   databasePath: process.env.DATABASE_PATH ?? './data/gomen.sqlite',
-  clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  clientOrigin,
+  crossSite,
 };
 
 export type Env = typeof env;

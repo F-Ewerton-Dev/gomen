@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build --workspace @gomen/engine && npm run build --workspace @gomen/client",
+  "outputDirectory": "packages/client/dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

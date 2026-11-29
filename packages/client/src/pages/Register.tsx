@@ -21,11 +21,7 @@ export function Register() {
     setError(null);
     setBusy(true);
     try {
-      const { user } = await api.register(
-        username,
-        password,
-        status?.requireInvite ? inviteCode : undefined,
-      );
+      const { user } = await api.register(username, password);
       setUser(user);
     } catch (err) {
       setError((err as Error).message);
