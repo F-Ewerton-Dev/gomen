@@ -27,23 +27,27 @@
   border: 6px solid var(--moldura);
   border-radius: 24px;
   box-shadow: var(--shadow);
-  overflow: hidden;
+  /* Sem overflow:hidden — os peões podem "subir" além da casa sem serem cortados.
+     O fundo continua arredondado por causa do border-radius. */
 }
+/* Recuo interno: deixa uma folga entre a moldura e as casas, dando espaço para
+   as cabeças dos peões na linha de cima sem cortá-los. svg e peões usam o mesmo
+   recuo para continuarem alinhados. */
 .board-svg {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 3%;
+  width: 94%;
+  height: 94%;
 }
 .pawn-layer {
   position: absolute;
-  inset: 0;
+  inset: 3%;
   pointer-events: none;
 }
 .pawn {
   position: absolute;
-  width: 9%;
-  transform: translate(-50%, -62%);
+  width: 8.4%;
+  transform: translate(-50%, -58%);
   pointer-events: auto;
   cursor: default;
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4));
@@ -80,10 +84,10 @@
 @keyframes bob {
   0%,
   100% {
-    transform: translate(-50%, -62%);
+    transform: translate(-50%, -58%);
   }
   50% {
-    transform: translate(-50%, -70%);
+    transform: translate(-50%, -66%);
   }
 }
 
