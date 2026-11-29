@@ -48,14 +48,16 @@ for (const name of ACCOUNTS) {
     console.log(`+ criada: ${name}`);
   }
   if (!id) throw new Error(`Não achei o id de ${name}`);
-  await admin.from('profiles').upsert({ id, username: name });
+  const { error: pErr } = await admin.from('profiles').upsert({ id, username: name });
+  if (pErr) throw new Error(`profiles (${name}): ${pErr.message} — rodou o fix-grants.sql?`);
   ids.push(id);
 }
 
 for (let i = 0; i < ids.length; i++) {
   for (let j = i + 1; j < ids.length; j++) {
     const [a, b] = ids[i] < ids[j] ? [ids[i], ids[j]] : [ids[j], ids[i]];
-    await admin.from('friendships').upsert({ a, b });
+    const { error: fErr } = await admin.from('friendships').upsert({ a, b });
+    if (fErr) throw new Error(`friendships: ${fErr.message}`);
   }
 }
 
