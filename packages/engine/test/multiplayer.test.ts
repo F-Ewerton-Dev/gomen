@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyMove, createGame, resolveMove, type GameState } from '../src/index.js';
+import { applyMove, createGame, resolveMove, skipTurn, type GameState } from '../src/index.js';
 
 function game4(): GameState {
   return createGame({
@@ -40,6 +40,17 @@ describe('Multijogador (2–4 jogadores)', () => {
     if (!res.ok) return;
     expect(res.state.players[0]!.pawns[0]).toEqual({ state: 'track', pos: 50 });
     expect(res.state.players[2]!.pawns[0]).toEqual({ state: 'start' });
+  });
+
+  it('pular a vez (AFK) avança para o próximo e descarta a carta comprada', () => {
+    const g = game4();
+    const s = { ...structuredClone(g), drawn: { id: 'c', value: 5 as const }, phase: 'move' as const };
+    const before = s.discard.length;
+    const out = skipTurn(s);
+    expect(out.current).toBe(1);
+    expect(out.phase).toBe('draw');
+    expect(out.drawn).toBeNull();
+    expect(out.discard.length).toBe(before + 1);
   });
 
   it('3 jogadores: vitória do seat 1 é registrada', () => {

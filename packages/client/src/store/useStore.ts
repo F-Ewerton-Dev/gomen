@@ -25,6 +25,7 @@ interface StoreState {
   startGame: () => Promise<void>;
   draw: () => Promise<void>;
   move: (move: Move) => Promise<void>;
+  skipAfk: () => Promise<void>;
 }
 
 let listenersBound = false;
@@ -92,5 +93,8 @@ export const useStore = create<StoreState>((set, get) => ({
   },
   move: async (move) => {
     await emitAck<null>('game:move', { move });
+  },
+  skipAfk: async () => {
+    await emitAck<null>('game:skipAfk');
   },
 }));

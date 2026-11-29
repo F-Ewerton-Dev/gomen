@@ -46,6 +46,7 @@ export function Room() {
   const startGame = useStore((s) => s.startGame);
   const draw = useStore((s) => s.draw);
   const move = useStore((s) => s.move);
+  const skipAfk = useStore((s) => s.skipAfk);
   const leaveRoom = useStore((s) => s.leaveRoom);
   const pickCharacter = useStore((s) => s.pickCharacter);
   const showToast = useStore((s) => s.showToast);
@@ -222,6 +223,9 @@ export function Room() {
   const topDiscard = game.discard.length ? game.discard[game.discard.length - 1]!.value : null;
   const currentSide = game.players[game.current]!.side;
   const currentTheme = themeForSide(currentSide);
+  const currentSeatInfo = room.seats.find((s) => s.seat === game.current);
+  const currentOffline =
+    !!currentSeatInfo && !currentSeatInfo.connected && game.phase !== 'finished' && !isMyTurn;
 
   return (
     <div className="room-layout">
@@ -285,8 +289,18 @@ export function Room() {
             <p className="turn-text">É a sua vez!</p>
           ) : (
             <p className="turn-text">
-              Vez de {currentTheme.name}…
+              Vez de {currentTheme.name}
+              {currentOffline ? ' (ausente)' : '…'}
             </p>
+          )}
+
+          {currentOffline && (
+            <button
+              className="btn secondary"
+              onClick={() => skipAfk().catch((e) => showToast((e as Error).message))}
+            >
+              Jogador ausente — pular a vez
+            </button>
           )}
 
           <div className="current-card">

@@ -595,6 +595,25 @@ export function hasWon(state: GameState, seat: number): boolean {
   return state.players[seat]!.pawns.every((p) => p.state === 'home');
 }
 
+/**
+ * Pula a vez do jogador atual (usado quando ele está ausente/desconectado).
+ * Descarta a carta comprada, se houver, e passa para o próximo.
+ */
+export function skipTurn(state: GameState): GameState {
+  if (state.phase === 'finished') return state;
+  const next = clone(state);
+  const seat = next.current;
+  if (next.drawn) {
+    next.discard.push(next.drawn);
+    next.drawn = null;
+  }
+  next.pendingExtraDraw = false;
+  next.log.push(`${next.players[seat]!.color} estava ausente e perdeu a vez.`);
+  next.current = (seat + 1) % next.players.length;
+  next.phase = 'draw';
+  return next;
+}
+
 /** Deve passar a vez? (Nenhuma jogada legal com a carta comprada.) */
 export function mustPass(state: GameState): boolean {
   if (state.phase !== 'move' || !state.drawn) return false;

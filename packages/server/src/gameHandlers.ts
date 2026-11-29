@@ -3,6 +3,7 @@ import {
   getLegalMoves,
   drawCard,
   applyMove,
+  skipTurn,
   toClientState,
   type ClientToServerEvents,
   type ServerToClientEvents,
@@ -153,6 +154,30 @@ export function registerSocketHandlers(io: GomenServer): void {
         if (!res.ok) return { error: res.reason };
         return { next: res.state };
       });
+    });
+
+    socket.on('game:skipAfk', (ack) => {
+      const roomId = socket.data.roomId;
+      if (!roomId) return ack({ ok: false, error: 'Você não está numa sala.' });
+      const room = findRoomById(roomId);
+      if (!room) return ack({ ok: false, error: 'Sala não encontrada.' });
+      if (seatOfUser(room, userId) === null) {
+        return ack({ ok: false, error: 'Você não é jogador desta sala.' });
+      }
+      const state = loadState(room);
+      if (!state || state.phase === 'finished') {
+        return ack({ ok: false, error: 'A partida não está em andamento.' });
+      }
+      const currentUserId = state.players[state.current]?.userId ?? null;
+      if (currentUserId === userId) {
+        return ack({ ok: false, error: 'É a sua vez — jogue você mesmo.' });
+      }
+      if (currentUserId && connectedSet().has(currentUserId)) {
+        return ack({ ok: false, error: 'O jogador da vez está online.' });
+      }
+      const saved = saveState(roomId, skipTurn(state));
+      ack({ ok: true, data: null });
+      if (saved) broadcastRoom(io, saved);
     });
 
     socket.on('disconnect', () => {

@@ -8,6 +8,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "seed": "tsx src/seed.ts",
+    "seed:game": "tsx src/seedGame.ts",
     "test": "vitest run"
   },
   "dependencies": {

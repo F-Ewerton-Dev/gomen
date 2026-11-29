@@ -41,6 +41,8 @@ export interface ClientToServerEvents {
   'game:start': (ack: Ack<null>) => void;
   'game:draw': (ack: Ack<null>) => void;
   'game:move': (payload: { move: Move }, ack: Ack<null>) => void;
+  /** Pular a vez de um jogador ausente (só quando ele está desconectado). */
+  'game:skipAfk': (ack: Ack<null>) => void;
 }
 
 export interface ServerToClientEvents {
