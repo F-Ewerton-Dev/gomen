@@ -60,21 +60,33 @@ export function homeCell(side: number): Cell {
   return cell(ec.col + n.dx * (SAFE_LEN + 1), ec.row + n.dy * (SAFE_LEN + 1));
 }
 
-/** Âncoras do Start (2×2) por lado, no interior. */
-const START_ANCHOR: Record<number, { col: number; row: number }> = {
-  0: { col: 11, row: 1 },
-  1: { col: 12, row: 11 },
-  2: { col: 2, row: 12 },
-  3: { col: 1, row: 2 },
+/** Direção "lateral" (ao longo da borda) para posicionar o Start ao lado do Home. */
+const LATERAL: Record<number, { dx: number; dy: number }> = {
+  0: { dx: 1, dy: 0 }, // topo: Start à direita do Home
+  1: { dx: 0, dy: 1 }, // direita: Start abaixo do Home
+  2: { dx: -1, dy: 0 }, // base: Start à esquerda do Home
+  3: { dx: 0, dy: -1 }, // esquerda: Start acima do Home
 };
 
+function cellAt(cx: number, cy: number): Cell {
+  return { col: cx - 0.5, row: cy - 0.5, cx, cy };
+}
+
+/**
+ * Grupo de Start (2×2) posicionado AO LADO do círculo de Home da mesma cor,
+ * para cada jogador ter sua base (Start) e chegada (Home) juntas.
+ */
 export function startCells(side: number): Cell[] {
-  const a = START_ANCHOR[side] ?? START_ANCHOR[0]!;
+  const h = homeCell(side);
+  const lat = LATERAL[side] ?? LATERAL[0]!;
+  const scx = h.cx + lat.dx * 1.9;
+  const scy = h.cy + lat.dy * 1.9;
+  const s = 0.55;
   return [
-    cell(a.col, a.row),
-    cell(a.col + 1, a.row),
-    cell(a.col, a.row + 1),
-    cell(a.col + 1, a.row + 1),
+    cellAt(scx - s, scy - s),
+    cellAt(scx + s, scy - s),
+    cellAt(scx - s, scy + s),
+    cellAt(scx + s, scy + s),
   ];
 }
 
