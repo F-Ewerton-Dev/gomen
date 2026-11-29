@@ -1,0 +1,172 @@
+/* Identidade visual Gomen — tema japonês / sakura (seção 8.1 do CLAUDE.md) */
+:root {
+  --papel: #fee6c9;
+  --creme: #fedfa6;
+  --rosa: #f26584;
+  --moldura: #f44453;
+  --vinho: #780000;
+  --dourado: #fbc97d;
+
+  --card-font: 'Baloo 2', 'Fredoka', system-ui, sans-serif;
+  --ui-font: 'Fredoka', 'Baloo 2', system-ui, sans-serif;
+
+  --panel-bg: rgba(254, 230, 201, 0.92);
+  --panel-border: var(--moldura);
+  --shadow: 0 10px 30px rgba(120, 0, 0, 0.25);
+  --radius: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--ui-font);
+  color: var(--vinho);
+  background: #f7c9d4 url('/assets/board/background.png') center / cover fixed no-repeat;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--card-font);
+  margin: 0 0 0.4em;
+}
+
+a {
+  color: var(--moldura);
+}
+
+/* Painel de papel */
+.panel {
+  background: var(--panel-bg);
+  border: 4px solid var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  backdrop-filter: blur(2px);
+}
+
+/* Botões */
+.btn {
+  font-family: var(--card-font);
+  font-weight: 700;
+  font-size: 1rem;
+  color: #fff;
+  background: linear-gradient(180deg, var(--rosa), var(--moldura));
+  border: 3px solid #fff;
+  border-radius: 999px;
+  padding: 10px 22px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(120, 0, 0, 0.35);
+  transition:
+    transform 0.08s ease,
+    filter 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(120, 0, 0, 0.35);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn.secondary {
+  background: linear-gradient(180deg, #fff, var(--papel));
+  color: var(--vinho);
+  border-color: var(--moldura);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--vinho);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Inputs */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.field label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.field input {
+  font-family: var(--ui-font);
+  font-size: 1rem;
+  padding: 10px 14px;
+  border: 3px solid var(--rosa);
+  border-radius: 14px;
+  background: #fff8ee;
+  color: var(--vinho);
+  outline: none;
+}
+.field input:focus {
+  border-color: var(--moldura);
+  box-shadow: 0 0 0 3px rgba(251, 201, 125, 0.6);
+}
+
+.error-msg {
+  background: rgba(244, 68, 83, 0.15);
+  border: 2px solid var(--moldura);
+  color: var(--vinho);
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+
+.center-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.logo {
+  max-width: 320px;
+  width: 70%;
+  display: block;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 6px 10px rgba(120, 0, 0, 0.3));
+}
+
+.muted {
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.spacer {
+  flex: 1;
+}

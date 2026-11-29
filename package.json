@@ -1,0 +1,30 @@
+{
+  "name": "gomen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gomen — Sorry! online para 2 jogadores",
+  "workspaces": [
+    "packages/engine",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:server": "npm run dev --workspace @gomen/server",
+    "dev:client": "npm run dev --workspace @gomen/client",
+    "build": "npm run build --workspace @gomen/engine && npm run build --workspace @gomen/server && npm run build --workspace @gomen/client",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint . --ext .ts,.tsx",
+    "format": "prettier --write \"packages/**/*.{ts,tsx,css,json}\""
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^8.57.1",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  gomen:
+    build: .
+    container_name: gomen
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /app/data/gomen.sqlite
+      PORT: '3000'
+      HOST: 0.0.0.0
+    volumes:
+      - gomen-data:/app/data
+
+volumes:
+  gomen-data:

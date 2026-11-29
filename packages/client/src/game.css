@@ -1,0 +1,463 @@
+/* ====== Layout da sala ====== */
+.room-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  padding: 18px;
+  align-items: start;
+}
+.board-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+@media (max-width: 900px) {
+  .room-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ====== Tabuleiro ====== */
+.board {
+  position: relative;
+  width: min(80vh, 100%);
+  aspect-ratio: 1 / 1;
+  background: #f6c6d2 url('/assets/board/background.png') center / cover no-repeat;
+  border: 6px solid var(--moldura);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.board-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pawn-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pawn {
+  position: absolute;
+  width: 9%;
+  transform: translate(-50%, -62%);
+  pointer-events: auto;
+  cursor: default;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4));
+}
+.pawn img {
+  width: 100%;
+  display: block;
+  user-select: none;
+}
+.pawn-num {
+  position: absolute;
+  bottom: 14%;
+  right: 6%;
+  color: #fff;
+  font-family: var(--card-font);
+  font-weight: 800;
+  font-size: 0.6rem;
+  width: 1.25em;
+  height: 1.25em;
+  line-height: 1.25em;
+  text-align: center;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.pawn.movable {
+  cursor: pointer;
+  filter: drop-shadow(0 0 5px var(--dourado)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4));
+  animation: bob 1.2s ease-in-out infinite;
+}
+.pawn.selected {
+  filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 12px var(--dourado));
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translate(-50%, -62%);
+  }
+  50% {
+    transform: translate(-50%, -70%);
+  }
+}
+
+/* ====== Carta em camadas ====== */
+.card-flip {
+  container-type: inline-size;
+  perspective: 900px;
+  flex: 0 0 auto;
+}
+.card-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 7%;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(120, 0, 0, 0.35);
+}
+.card-front {
+  background: var(--papel);
+}
+.card-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-back {
+  background: linear-gradient(160deg, var(--moldura), var(--rosa));
+  transform: rotateY(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid var(--creme);
+}
+.card-back img {
+  width: 78%;
+}
+
+/* Conteúdo desenhado por código — zonas calibradas na arte (seção 7) */
+.card-big,
+.card-corner,
+.card-effect {
+  position: absolute;
+  color: var(--vinho);
+  font-family: var(--card-font);
+  font-weight: 800;
+  text-align: center;
+  -webkit-text-stroke: 0.4cqw var(--papel);
+  text-shadow: 0 0.4cqw 0.4cqw rgba(255, 255, 255, 0.6);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-big {
+  left: 25.6%;
+  top: 33.9%;
+  width: 48.8%;
+  height: 24.7%;
+  font-size: 30cqw;
+  line-height: 1;
+}
+.card-corner {
+  width: 14%;
+  height: 10%;
+  font-size: 9cqw;
+  background: rgba(254, 230, 201, 0.88);
+  border-radius: 24%;
+  box-shadow: 0 0.3cqw 0.6cqw rgba(120, 0, 0, 0.2);
+}
+.card-corner.tl {
+  left: 5.9%;
+  top: 9.1%;
+}
+.card-corner.br {
+  left: 80.5%;
+  top: 80.5%;
+  transform: rotate(180deg);
+}
+.card-effect {
+  left: 9%;
+  top: 59.9%;
+  width: 82%;
+  height: 13%;
+  font-size: 6cqw;
+  font-weight: 700;
+  line-height: 1.1;
+  background: rgba(254, 230, 201, 0.9);
+  border-radius: 8%;
+  padding: 1.5cqw 2.5cqw;
+  box-shadow: 0 0.3cqw 0.6cqw rgba(120, 0, 0, 0.2);
+}
+
+/* ====== HUD ====== */
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 36px);
+  position: sticky;
+  top: 18px;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .hud {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+.players-strip {
+  display: flex;
+  gap: 10px;
+}
+.player-badge {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 3px solid;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.4);
+  transition: box-shadow 0.2s;
+}
+.player-badge.active {
+  box-shadow: 0 0 0 3px var(--dourado);
+  background: rgba(255, 255, 255, 0.7);
+}
+.player-badge img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.player-badge strong {
+  font-size: 0.9rem;
+}
+
+.turn-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 16px;
+}
+.turn-text {
+  font-family: var(--card-font);
+  font-weight: 700;
+  margin: 0;
+}
+.current-card {
+  min-height: 60px;
+}
+.moves-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-height: 220px;
+  overflow: auto;
+}
+.move-btn {
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+/* ====== Baralho / descarte ====== */
+.deck-area {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+.deck-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+.deck-count {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.deck-label {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.deck-empty {
+  width: 92px;
+  aspect-ratio: 1024 / 1536;
+  border: 2px dashed var(--moldura);
+  border-radius: 10px;
+  opacity: 0.5;
+}
+
+/* ====== Game log ====== */
+.game-log {
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+  padding: 10px 12px;
+  max-height: 160px;
+  overflow: auto;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.log-line {
+  border-bottom: 1px solid rgba(120, 0, 0, 0.1);
+  padding: 2px 0;
+}
+
+/* ====== Sala de espera ====== */
+.room-code {
+  font-family: var(--card-font);
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: 4px;
+  color: var(--moldura);
+  background: #fff;
+  padding: 4px 14px;
+  border-radius: 12px;
+  border: 3px solid var(--rosa);
+}
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+}
+.seat-avatar {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+/* ====== Lobby ====== */
+.lobby-input {
+  flex: 1;
+  font-family: var(--ui-font);
+  font-size: 1rem;
+  padding: 10px 14px;
+  border: 3px solid var(--rosa);
+  border-radius: 14px;
+  background: #fff8ee;
+  color: var(--vinho);
+  outline: none;
+}
+.room-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 14px;
+}
+
+/* ====== Toast ====== */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--vinho);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  z-index: 100;
+  cursor: pointer;
+  font-weight: 600;
+  max-width: 90vw;
+}
+
+/* ====== Vitória ====== */
+.victory-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(120, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  backdrop-filter: blur(4px);
+}
+.victory-panel {
+  text-align: center;
+  width: min(420px, 92vw);
+}
+.victory-pawn {
+  width: 140px;
+  animation: bob 1.4s ease-in-out infinite;
+}
+
+/* ====== Responsivo (mobile) ====== */
+@media (max-width: 900px) {
+  .room-layout {
+    padding: 10px;
+    gap: 12px;
+  }
+  .board {
+    width: min(92vw, 70vh);
+    border-width: 4px;
+    border-radius: 18px;
+  }
+  .board-wrap {
+    justify-content: center;
+  }
+  .hud {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .players-strip {
+    gap: 6px;
+  }
+  .player-badge {
+    padding: 6px;
+    gap: 6px;
+  }
+  .player-badge img {
+    width: 36px;
+    height: 36px;
+  }
+  .player-badge strong {
+    font-size: 0.82rem;
+  }
+  .moves-list {
+    max-height: 40vh;
+  }
+  .move-btn {
+    padding: 10px 12px; /* alvo de toque maior */
+    font-size: 0.9rem;
+  }
+  .deck-area {
+    gap: 14px;
+  }
+  .game-log {
+    max-height: 120px;
+  }
+  /* Lobby / formulários empilham melhor em telas estreitas */
+  .lobby .row,
+  .center-screen .row {
+    flex-wrap: wrap;
+  }
+  .lobby-input {
+    min-width: 0;
+  }
+  .btn {
+    touch-action: manipulation;
+  }
+  .room-code {
+    font-size: 1.3rem;
+    letter-spacing: 3px;
+  }
+}
+
+/* Em paisagem no celular, tabuleiro e HUD lado a lado */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 560px) {
+  .room-layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .board {
+    width: min(90vh, 100%);
+  }
+}
